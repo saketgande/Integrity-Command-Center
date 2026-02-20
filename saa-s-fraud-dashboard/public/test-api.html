@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>API Test</title>
+    <style>
+        body { font-family: monospace; padding: 20px; background: #1a1a1a; color: #fff; }
+        .test { margin: 20px 0; padding: 15px; background: #2a2a2a; border-radius: 8px; }
+        .success { border-left: 4px solid #0f0; }
+        .error { border-left: 4px solid #f00; }
+        pre { background: #000; padding: 10px; overflow-x: auto; }
+        button { padding: 10px 20px; background: #4CAF50; color: white; border: none; cursor: pointer; margin: 5px; }
+        button:hover { background: #45a049; }
+    </style>
+</head>
+<body>
+    <h1>Integrity Command Center - API Test</h1>
+    <p>Testing connection from browser to backend API at <strong>http://localhost:8080</strong></p>
+    
+    <button onclick="testAllEndpoints()">Test All Endpoints</button>
+    <button onclick="clearResults()">Clear Results</button>
+    
+    <div id="results"></div>
+
+    <script>
+        const API_BASE = 'http://localhost:8080';
+        
+        async function testEndpoint(name, url) {
+            const resultsDiv = document.getElementById('results');
+            const testDiv = document.createElement('div');
+            testDiv.className = 'test';
+            testDiv.innerHTML = `<h3>Testing: ${name}</h3><p>URL: ${url}</p><p>Status: Loading...</p>`;
+            resultsDiv.appendChild(testDiv);
+            
+            try {
+                const response = await fetch(url);
+                const data = await response.json();
+                
+                testDiv.className = 'test success';
+                testDiv.innerHTML = `
+                    <h3>✅ ${name}</h3>
+                    <p>URL: ${url}</p>
+                    <p>Status: ${response.status} ${response.statusText}</p>
+                    <pre>${JSON.stringify(data, null, 2)}</pre>
+                `;
+            } catch (error) {
+                testDiv.className = 'test error';
+                testDiv.innerHTML = `
+                    <h3>❌ ${name}</h3>
+                    <p>URL: ${url}</p>
+                    <p>Error: ${error.message}</p>
+                    <pre>${error.stack}</pre>
+                `;
+            }
+        }
+        
+        async function testAllEndpoints() {
+            clearResults();
+            await testEndpoint('Health Check', `${API_BASE}/api/health`);
+            await testEndpoint('Statistics', `${API_BASE}/api/stats`);
+            await testEndpoint('Recent Alerts', `${API_BASE}/api/alerts/recent?limit=5`);
+            await testEndpoint('Alert Types', `${API_BASE}/api/analytics/alert-types`);
+            await testEndpoint('Hourly Data', `${API_BASE}/api/analytics/hourly`);
+            await testEndpoint('Case Stats', `${API_BASE}/api/cases/stats`);
+        }
+        
+        function clearResults() {
+            document.getElementById('results').innerHTML = '';
+        }
+        
+        // Auto-run on page load
+        window.onload = () => {
+            setTimeout(testAllEndpoints, 500);
+        };
+    </script>
+</body>
+</html>

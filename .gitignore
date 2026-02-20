@@ -1,0 +1,46 @@
+# Dependencies
+node_modules/
+venv/
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+.Python
+*.egg-info/
+.eggs/
+dist/
+build/
+
+# Environment / secrets
+.env
+.env.local
+.env.*.local
+*.pem
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+.DS_Store
+
+# Generated data (large)
+data-generation/generated_invoices/
+data-generation/*.log
+data-generation/venv/
+
+# Build / runtime
+target/
+*.class
+*.jar
+*.war
+.next/
+out/
+.turbo/
+
+# Logs
+*.log
+logs/
+
+# Docker (optional – uncomment if you don’t want to track local overrides)
+# docker-compose.override.yml

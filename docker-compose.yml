@@ -1,0 +1,367 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: timescale/timescaledb:latest-pg16
+    container_name: icc-postgres
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: integrity_command_center
+      POSTGRES_USER: icc_user
+      POSTGRES_PASSWORD: icc_password
+      POSTGRES_INITDB_ARGS: "-E UTF8"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./database/init:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U icc_user -d integrity_command_center"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - icc-network
+
+  api-gateway:
+    build:
+      context: ./api-gateway
+      dockerfile: Dockerfile
+    container_name: icc-api-gateway
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://icc-postgres:5432/integrity_command_center
+      SPRING_DATASOURCE_USERNAME: icc_user
+      SPRING_DATASOURCE_PASSWORD: icc_password
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - icc-network
+    restart: unless-stopped
+
+  p2p-connector:
+    build:
+      context: ./connectors/p2p-connector
+      dockerfile: Dockerfile
+    container_name: icc-p2p-connector
+    ports:
+      - "8081:8081"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://icc-postgres:5432/integrity_command_center
+      SPRING_DATASOURCE_USERNAME: icc_user
+      SPRING_DATASOURCE_PASSWORD: icc_password
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - icc-network
+    restart: unless-stopped
+
+  te-connector:
+    build:
+      context: ./connectors/te-connector
+      dockerfile: Dockerfile
+    container_name: icc-te-connector
+    ports:
+      - "8082:8082"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://icc-postgres:5432/integrity_command_center
+      SPRING_DATASOURCE_USERNAME: icc_user
+      SPRING_DATASOURCE_PASSWORD: icc_password
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - icc-network
+    restart: unless-stopped
+
+  document-connector:
+    build:
+      context: ./connectors/document-connector
+      dockerfile: Dockerfile
+    container_name: icc-document-connector
+    ports:
+      - "8083:8083"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://icc-postgres:5432/integrity_command_center
+      SPRING_DATASOURCE_USERNAME: icc_user
+      SPRING_DATASOURCE_PASSWORD: icc_password
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - icc-network
+    restart: unless-stopped
+
+  ocr-service:
+    build:
+      context: ./ml-services/ocr-service
+      dockerfile: Dockerfile
+    container_name: icc-ocr-service
+    ports:
+      - "8101:8101"
+    environment:
+      DB_HOST: icc-postgres
+      DB_PORT: 5432
+      DB_NAME: integrity_command_center
+      DB_USER: icc_user
+      DB_PASSWORD: icc_password
+      POLLING_INTERVAL: 10
+      BATCH_SIZE: 50
+    volumes:
+      - ./data-generation/generated_invoices:/data/invoices:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - icc-network
+    restart: unless-stopped
+
+  embedding-service:
+    build:
+      context: ./ml-services/embedding-service
+      dockerfile: Dockerfile
+    container_name: icc-embedding-service
+    ports:
+      - "8102:8102"
+    environment:
+      DB_HOST: icc-postgres
+      DB_PORT: 5432
+      DB_NAME: integrity_command_center
+      DB_USER: icc_user
+      DB_PASSWORD: icc_password
+      POLLING_INTERVAL: 10
+      BATCH_SIZE: 50
+      MODEL_NAME: all-MiniLM-L6-v2
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - icc-network
+    restart: unless-stopped
+
+  isolation-forest-service:
+    build:
+      context: ./ml-services/isolation-forest-service
+      dockerfile: Dockerfile
+    container_name: icc-isolation-forest-service
+    ports:
+      - "8103:8103"
+    environment:
+      DB_HOST: icc-postgres
+      DB_PORT: 5432
+      DB_NAME: integrity_command_center
+      DB_USER: icc_user
+      DB_PASSWORD: icc_password
+      POLLING_INTERVAL: 30
+      BATCH_SIZE: 100
+      CONTAMINATION: 0.1
+
+  document-processor-service:
+    build:
+      context: ./document-processor-service
+      dockerfile: Dockerfile
+    container_name: icc-document-processor
+    environment:
+      DB_HOST: icc-postgres
+      DB_PORT: 5432
+      DB_NAME: integrity_command_center
+      DB_USER: icc_user
+      DB_PASSWORD: icc_password
+      POLL_INTERVAL: 30
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - icc-network
+    restart: unless-stopped
+
+  compliance-agent:
+    build:
+      context: ./agents/compliance-agent
+      dockerfile: Dockerfile
+    container_name: icc-compliance-agent
+    ports:
+      - "8091:8091"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://icc-postgres:5432/integrity_command_center
+      SPRING_DATASOURCE_USERNAME: icc_user
+      SPRING_DATASOURCE_PASSWORD: icc_password
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - icc-network
+    restart: unless-stopped
+
+  fraud-detection-agent:
+    build:
+      context: ./agents/fraud-detection-agent
+      dockerfile: Dockerfile
+    container_name: icc-fraud-detection-agent
+    ports:
+      - "8092:8092"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://icc-postgres:5432/integrity_command_center
+      SPRING_DATASOURCE_USERNAME: icc_user
+      SPRING_DATASOURCE_PASSWORD: icc_password
+    depends_on:
+      postgres:
+        condition: service_healthy
+      embedding-service:
+        condition: service_started
+    networks:
+      - icc-network
+    restart: unless-stopped
+
+  case-generation-agent:
+    build:
+      context: ./agents/case-generation-agent
+      dockerfile: Dockerfile
+    container_name: icc-case-generation-agent
+    environment:
+      DB_HOST: icc-postgres
+      DB_PORT: 5432
+      DB_NAME: integrity_command_center
+      DB_USER: icc_user
+      DB_PASSWORD: icc_password
+      ALERT_THRESHOLD: 3
+      CRITICAL_AUTO_CASE: "true"
+      HIGH_ANOMALY_THRESHOLD: 85
+      CHECK_INTERVAL: 60
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - icc-network
+    restart: unless-stopped
+
+  case-management-agent:
+    build:
+      context: ./agents/case-management-agent
+      dockerfile: Dockerfile
+    container_name: icc-case-management-agent
+    ports:
+      - "8093:8093"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://icc-postgres:5432/integrity_command_center
+      SPRING_DATASOURCE_USERNAME: icc_user
+      SPRING_DATASOURCE_PASSWORD: icc_password
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-llama2}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      compliance-agent:
+        condition: service_started
+      fraud-detection-agent:
+        condition: service_started
+    networks:
+      - icc-network
+    restart: unless-stopped
+
+  feature-extraction-service:
+    build:
+      context: ./ml-services/feature-extraction-service
+      dockerfile: Dockerfile
+    container_name: icc-feature-extraction-service
+    environment:
+      DB_HOST: icc-postgres
+      DB_PORT: 5432
+      DB_NAME: integrity_command_center
+      DB_USER: icc_user
+      DB_PASSWORD: icc_password
+      BATCH_SIZE: 100
+      POLLING_INTERVAL: 10
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - icc-network
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: icc-frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      - api-gateway
+    networks:
+      - icc-network
+    restart: unless-stopped
+
+  graph-analysis-service:
+    build:
+      context: ./ml-services/graph-analysis-service
+      dockerfile: Dockerfile
+    container_name: icc-graph-analysis-service
+    environment:
+      DB_HOST: icc-postgres
+      DB_PORT: 5432
+      DB_NAME: integrity_command_center
+      DB_USER: icc_user
+      DB_PASSWORD: icc_password
+      LOOKBACK_DAYS: 365
+      MIN_CLUSTER_SIZE: 2
+      COLLUSION_THRESHOLD: 3
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - icc-network
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: icc-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus_data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--storage.tsdb.retention.time=30d'
+      - '--web.console.libraries=/usr/share/prometheus/console_libraries'
+      - '--web.console.templates=/usr/share/prometheus/consoles'
+    networks:
+      - icc-network
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: icc-grafana
+    ports:
+      - "3001:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin123
+      - GF_USERS_ALLOW_SIGN_UP=false
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards
+    depends_on:
+      - prometheus
+    networks:
+      - icc-network
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+    driver: local
+  prometheus_data:
+    driver: local
+  grafana_data:
+    driver: local
+
+networks:
+  icc-network:
+    driver: bridge

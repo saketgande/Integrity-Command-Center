@@ -1,0 +1,107 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    monitor: 'icc-fraud-detection'
+
+scrape_configs:
+  # API Gateway
+  - job_name: 'api-gateway'
+    metrics_path: '/actuator/prometheus'
+    static_configs:
+      - targets: ['api-gateway:8080']
+        labels:
+          service: 'api-gateway'
+          layer: 'gateway'
+
+  # Data Connectors
+  - job_name: 'p2p-connector'
+    metrics_path: '/actuator/prometheus'
+    static_configs:
+      - targets: ['p2p-connector:8081']
+        labels:
+          service: 'p2p-connector'
+          layer: 'connector'
+
+  - job_name: 'te-connector'
+    metrics_path: '/actuator/prometheus'
+    static_configs:
+      - targets: ['te-connector:8082']
+        labels:
+          service: 'te-connector'
+          layer: 'connector'
+
+  - job_name: 'document-connector'
+    metrics_path: '/actuator/prometheus'
+    static_configs:
+      - targets: ['document-connector:8083']
+        labels:
+          service: 'document-connector'
+          layer: 'connector'
+
+  # ML Services (Python)
+  - job_name: 'ocr-service'
+    metrics_path: '/metrics'
+    static_configs:
+      - targets: ['ocr-service:8101']
+        labels:
+          service: 'ocr-service'
+          layer: 'ml'
+
+  - job_name: 'embedding-service'
+    metrics_path: '/metrics'
+    static_configs:
+      - targets: ['embedding-service:8102']
+        labels:
+          service: 'embedding-service'
+          layer: 'ml'
+
+  - job_name: 'isolation-forest-service'
+    metrics_path: '/metrics'
+    static_configs:
+      - targets: ['isolation-forest-service:8103']
+        labels:
+          service: 'isolation-forest'
+          layer: 'ml'
+
+  # Agent Services
+  - job_name: 'compliance-agent'
+    metrics_path: '/actuator/prometheus'
+    static_configs:
+      - targets: ['compliance-agent:8091']
+        labels:
+          service: 'compliance-agent'
+          layer: 'agent'
+
+  - job_name: 'fraud-detection-agent'
+    metrics_path: '/actuator/prometheus'
+    static_configs:
+      - targets: ['fraud-detection-agent:8092']
+        labels:
+          service: 'fraud-agent'
+          layer: 'agent'
+
+  - job_name: 'case-management-agent'
+    metrics_path: '/actuator/prometheus'
+    static_configs:
+      - targets: ['case-management-agent:8093']
+        labels:
+          service: 'case-agent'
+          layer: 'agent'
+
+  # Graph Analytics
+  - job_name: 'graph-analysis-service'
+    metrics_path: '/metrics'
+    static_configs:
+      - targets: ['graph-analysis-service:8104']
+        labels:
+          service: 'graph-analysis'
+          layer: 'ml'
+
+  # Prometheus itself
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+        labels:
+          service: 'prometheus'
+          layer: 'monitoring'

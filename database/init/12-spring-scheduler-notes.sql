@@ -1,0 +1,27 @@
+-- Note: Scheduled jobs moved to Spring Scheduler
+-- This file is kept for reference but not used
+
+-- The following tasks are now handled by Spring Boot @Scheduled methods:
+--
+-- 1. Refresh materialized views (every 60 seconds)
+--    - transaction_summary
+--    - vendor_risk_summary
+--    - approval_time_analysis
+--    - alert_summary
+--
+-- 2. Update feature store tables (every 5 minutes)
+--    - update_vendor_features()
+--    - update_behavioral_features()
+--
+-- 3. Cleanup old events (daily at 2 AM)
+--    - DELETE FROM icc_events.events WHERE created_at < CURRENT_TIMESTAMP - INTERVAL '90 days'
+--
+-- Implementation will be in a Spring Boot service with @EnableScheduling
+
+-- Manual refresh commands (for testing):
+-- REFRESH MATERIALIZED VIEW CONCURRENTLY icc_analytics.transaction_summary;
+-- REFRESH MATERIALIZED VIEW CONCURRENTLY icc_analytics.vendor_risk_summary;
+-- REFRESH MATERIALIZED VIEW CONCURRENTLY icc_analytics.approval_time_analysis;
+-- REFRESH MATERIALIZED VIEW CONCURRENTLY icc_analytics.alert_summary;
+-- SELECT icc_analytics.update_vendor_features();
+-- SELECT icc_analytics.update_behavioral_features();
